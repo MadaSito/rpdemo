@@ -1,0 +1,205 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}Admin Dashboard — ReadyPackets{% endblock %}
+{% block page_label %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">Admin Dashboard</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn btn-primary" onclick="document.getElementById('createOrderModal').style.display='flex'">+ Create Order</button>
+    <button class="btn btn-outline" onclick="document.getElementById('sendMessageModal').style.display='flex'">Send Message</button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stat-grid" role="region" aria-label="Admin statistics">
+  <div class="stat-card">
+    <div class="stat-value">{{ total_clients }}</div>
+    <div class="stat-label">Total Clients</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ active_orders }}</div>
+    <div class="stat-label">Active Orders</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ pending_submissions }}</div>
+    <div class="stat-label">Pending Submissions</div>
+  </div>
+</div>
+
+<!-- Recent Orders -->
+<section aria-label="Recent orders">
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-header">
+      <h2 class="card-title">Recent Orders</h2>
+      <a href="{{ url_for('admin.orders') }}" class="btn btn-sm btn-ghost">View All</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Order #</th><th scope="col">Client</th><th scope="col">Service</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for order in recent_orders %}
+          <tr>
+            <td><a href="{{ url_for('admin.order_detail', order_id=order.id) }}" style="color:var(--accent);font-weight:600;">{{ order.order_number }}</a></td>
+            <td>{{ order.client.full_name if order.client else 'N/A' }}</td>
+            <td>{{ order.service_type or '-' }}</td>
+            <td><span class="status status-{{ order.status }}">{{ order.status|replace('_',' ')|title }}</span></td>
+            <td>
+              <div class="progress" role="progressbar" aria-valuenow="{{ order.progress }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-fill" style="width:{{ order.progress }}%"></div>
+              </div>
+            </td>
+            <td>
+              <a href="{{ url_for('admin.order_detail', order_id=order.id) }}" class="btn btn-sm btn-ghost">Manage</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Recent Audit Logs -->
+<section aria-label="Audit log">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Activity</h2>
+      <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-sm btn-ghost">View All Logs</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Time</th><th scope="col">Action</th><th scope="col">User</th><th scope="col">Details</th><th scope="col">IP</th></tr>
+        </thead>
+        <tbody>
+          {% for log in recent_logs %}
+          <tr>
+            <td style="font-size:.78rem;white-space:nowrap;">{{ log.created_at.strftime('%b %d %H:%M') }}</td>
+            <td><span class="status status-{% if log.severity == 'warning' %}review{% elif log.severity == 'critical' %}cancelled{% else %}confirmed{% endif %}">{{ log.action }}</span></td>
+            <td>{{ log.user.email if log.user else 'system' }}</td>
+            <td style="font-size:.82rem;max-width:300px;overflow:hidden;text-overflow:ellipsis;">{{ log.details or '-' }}</td>
+            <td style="font-size:.78rem;color:var(--text-muted);">{{ log.ip_address or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Create Order Modal -->
+<div id="createOrderModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:24px;" role="dialog" aria-modal="true" aria-label="Create new order">
+  <div class="card" style="max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
+    <div class="card-header">
+      <h2 class="card-title">Create Order</h2>
+      <button class="btn btn-sm btn-ghost" onclick="this.closest('[role=dialog]').style.display='none'" aria-label="Close">&times;</button>
+    </div>
+    <form id="createOrderForm" onsubmit="submitCreateOrder(event)">
+      <div class="form-group">
+        <label for="co-client">Client ID <span class="req">*</span></label>
+        <input class="form-input" id="co-client" name="client_id" type="number" required aria-required="true">
+      </div>
+      <div class="form-group">
+        <label for="co-title">Title <span class="req">*</span></label>
+        <input class="form-input" id="co-title" name="title" required aria-required="true">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="co-service">Service Type</label>
+          <select class="form-select" id="co-service" name="service_type">
+            <option value="">Select</option>
+            <option>Inventor Packet</option><option>Business Roadmap</option>
+            <option>Business Plan</option><option>SOP</option>
+            <option>Contractor Bid</option><option>Full Bundle</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="co-tier">Plan Tier</label>
+          <select class="form-select" id="co-tier" name="plan_tier">
+            <option value="">Select</option>
+            <option>Basic</option><option>Standard</option><option>Premium</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="co-amount">Amount ($)</label>
+        <input class="form-input" id="co-amount" name="amount" type="number" step="0.01">
+      </div>
+      <div class="form-group">
+        <label for="co-desc">Description</label>
+        <textarea class="form-textarea" id="co-desc" name="description"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%">Create Order</button>
+    </form>
+  </div>
+</div>
+
+<!-- Send Message Modal -->
+<div id="sendMessageModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:24px;" role="dialog" aria-modal="true" aria-label="Send message">
+  <div class="card" style="max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
+    <div class="card-header">
+      <h2 class="card-title">Send Message</h2>
+      <button class="btn btn-sm btn-ghost" onclick="this.closest('[role=dialog]').style.display='none'" aria-label="Close">&times;</button>
+    </div>
+    <form id="sendMessageForm" onsubmit="submitSendMessage(event)">
+      <div class="form-group">
+        <label for="sm-user">User ID <span class="req">*</span></label>
+        <input class="form-input" id="sm-user" name="user_id" type="number" required aria-required="true">
+      </div>
+      <div class="form-group">
+        <label for="sm-title">Subject <span class="req">*</span></label>
+        <input class="form-input" id="sm-title" name="title" required aria-required="true">
+      </div>
+      <div class="form-group">
+        <label for="sm-message">Message <span class="req">*</span></label>
+        <textarea class="form-textarea" id="sm-message" name="message" required aria-required="true"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="sm-channel">Send Via</label>
+        <select class="form-select" id="sm-channel" name="channel">
+          <option value="both">Portal + Email</option>
+          <option value="portal">Portal Only</option>
+          <option value="email">Email Only</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%">Send Message</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+function submitCreateOrder(e) {
+  e.preventDefault();
+  var f = e.target;
+  apiPost('{{ url_for("admin.create_order") }}', {
+    client_id: f.client_id.value,
+    title: f.title.value,
+    service_type: f.service_type.value,
+    plan_tier: f.plan_tier.value,
+    amount: f.amount.value,
+    description: f.description.value,
+  }).then(function(d) {
+    if (d.success) { announce('Order created: ' + d.order_number); location.reload(); }
+    else announce('Error creating order');
+  });
+}
+function submitSendMessage(e) {
+  e.preventDefault();
+  var f = e.target;
+  apiPost('{{ url_for("admin.send_message") }}', {
+    user_id: f.user_id.value,
+    title: f.title.value,
+    message: f.message.value,
+    channel: f.channel.value,
+  }).then(function(d) {
+    if (d.success) { announce('Message sent'); document.getElementById('sendMessageModal').style.display='none'; }
+    else announce('Error sending message');
+  });
+}
+</script>
+{% endblock %}

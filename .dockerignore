@@ -1,0 +1,15 @@
+__pycache__
+*.pyc
+*.pyo
+.env
+.git
+.gitignore
+backups/
+logs/
+uploads/
+*.egg-info
+.vscode
+.idea
+node_modules
+.DS_Store
+*.swp

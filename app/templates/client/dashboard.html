@@ -1,0 +1,91 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}Dashboard — ReadyPackets Portal{% endblock %}
+{% block page_label %}Client Dashboard{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">Welcome back, {{ current_user.first_name }}</h1>
+  <a href="{{ url_for('client.submit_form') }}" class="btn btn-primary">+ New Submission</a>
+</div>
+
+<!-- Stats -->
+<div class="stat-grid" role="region" aria-label="Quick stats">
+  <div class="stat-card">
+    <div class="stat-value">{{ orders|length }}</div>
+    <div class="stat-label">Active Orders</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ unread_count }}</div>
+    <div class="stat-label">Unread Messages</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ recent_docs|length }}</div>
+    <div class="stat-label">Recent Files</div>
+  </div>
+</div>
+
+<!-- Active Orders -->
+<section aria-label="Your orders">
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-header">
+      <h2 class="card-title">Your Orders</h2>
+      <a href="{{ url_for('client.orders') }}" class="btn btn-sm btn-ghost">View All</a>
+    </div>
+    {% if orders %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Order #</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Updated</th></tr>
+          </thead>
+          <tbody>
+            {% for order in orders %}
+            <tr>
+              <td><a href="{{ url_for('client.order_detail', order_id=order.id) }}" style="color:var(--accent);font-weight:600;">{{ order.order_number }}</a></td>
+              <td>{{ order.title }}</td>
+              <td><span class="status status-{{ order.status }}">{{ order.status|replace('_',' ')|title }}</span></td>
+              <td>
+                <div class="progress" role="progressbar" aria-valuenow="{{ order.progress }}" aria-valuemin="0" aria-valuemax="100" aria-label="Order progress {{ order.progress }}%">
+                  <div class="progress-fill" style="width:{{ order.progress }}%"></div>
+                </div>
+                <div class="progress-label">{{ order.progress }}%</div>
+              </td>
+              <td style="font-size:.82rem;color:var(--text-muted);">{{ order.updated_at.strftime('%b %d') if order.updated_at else '-' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon" aria-hidden="true">📦</div>
+        <div class="empty-state-title">No orders yet</div>
+        <div class="empty-state-text">Your orders will appear here once created.</div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Quick Actions -->
+<div class="card-grid">
+  <a href="{{ url_for('client.files') }}" class="card" style="text-decoration:none;" aria-label="Upload files">
+    <div style="font-size:2rem;margin-bottom:12px;" aria-hidden="true">📁</div>
+    <h3 style="font-size:1rem;margin-bottom:4px;">Upload Files</h3>
+    <p style="font-size:.85rem;color:var(--text-muted);">Upload documents to your private folder.</p>
+  </a>
+  <a href="{{ url_for('client.submit_form') }}" class="card" style="text-decoration:none;" aria-label="Submit a form">
+    <div style="font-size:2rem;margin-bottom:12px;" aria-hidden="true">📝</div>
+    <h3 style="font-size:1rem;margin-bottom:4px;">Submit a Form</h3>
+    <p style="font-size:.85rem;color:var(--text-muted);">Complete intake or revision forms.</p>
+  </a>
+  <a href="{{ url_for('client.shop') }}" class="card" style="text-decoration:none;" aria-label="Shop services">
+    <div style="font-size:2rem;margin-bottom:12px;" aria-hidden="true">🛒</div>
+    <h3 style="font-size:1rem;margin-bottom:4px;">Shop</h3>
+    <p style="font-size:.85rem;color:var(--text-muted);">Browse and purchase services.</p>
+  </a>
+  <a href="{{ url_for('client.manage_access') }}" class="card" style="text-decoration:none;" aria-label="Manage access">
+    <div style="font-size:2rem;margin-bottom:12px;" aria-hidden="true">🔑</div>
+    <h3 style="font-size:1rem;margin-bottom:4px;">Manage Access</h3>
+    <p style="font-size:.85rem;color:var(--text-muted);">Share portal access with team members.</p>
+  </a>
+</div>
+{% endblock %}

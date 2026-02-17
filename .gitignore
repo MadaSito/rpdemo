@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+backups/*.sql*
+backups/*.tar.gz
+uploads/
+logs/
+*.egg-info/
+dist/
+build/
+.vscode/
+.idea/
+.DS_Store
+*.swp
+certs/

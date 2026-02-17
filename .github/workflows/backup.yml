@@ -1,0 +1,28 @@
+name: Scheduled Backup
+
+on:
+  schedule:
+    # Run daily at 2:00 AM UTC
+    - cron: "0 2 * * *"
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Remote backup via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            cd /opt/readypackets-portal
+            ./scripts/backup.sh
+
+            # Report
+            BACKUP_COUNT=$(ls -1 backups/*.gz 2>/dev/null | wc -l)
+            BACKUP_SIZE=$(du -sh backups/ | cut -f1)
+            echo "✓ Backups: $BACKUP_COUNT files, $BACKUP_SIZE total"
