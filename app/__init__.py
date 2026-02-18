@@ -29,7 +29,8 @@ bcrypt = Bcrypt()
 mail = Mail()
 csrf = CSRFProtect()
 redis_client = None
-celery_app = Celery(__name__)
+_redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+celery_app = Celery(__name__, broker=_redis_url, backend=_redis_url)
 
 
 def create_app(config_override=None):

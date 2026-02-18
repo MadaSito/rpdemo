@@ -31,7 +31,7 @@ msal==1.31.0
 requests==2.32.3
 
 # Square payments
-squareup==39.1.0.20241120
+squareup==39.1.0.20241218
 
 # Utilities
 python-dotenv==1.0.1
