@@ -3,9 +3,53 @@
 {% block page_label %}Inbox{% endblock %}
 {% block content %}
 <div class="section-header">
-  <h1 class="section-title">Inbox</h1>
+  <h1 class="section-title">Notifications</h1>
 </div>
-<div class="card">
-  <p>This page template is ready for customization. See the blueprint routes for data context.</p>
+
+{% if notifications.items %}
+<div style="display:grid;gap:8px;">
+  {% for n in notifications.items %}
+  <div class="card" style="padding:16px;{% if not n.is_read %}border-left:4px solid var(--accent);{% endif %}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div>
+        <div style="font-weight:{% if not n.is_read %}700{% else %}400{% endif %};margin-bottom:4px;">{{ n.title }}</div>
+        <div style="font-size:.88rem;color:var(--text-muted);">{{ n.message|safe }}</div>
+        <div style="font-size:.78rem;color:var(--text-muted);margin-top:4px;">
+          {{ n.created_at.strftime('%b %d, %Y %H:%M') }}
+          {% if n.sender %}&middot; From: {{ n.sender.full_name }}{% endif %}
+        </div>
+      </div>
+      {% if not n.is_read %}
+      <button class="btn btn-sm btn-ghost" onclick="markRead({{ n.id }}, this)">Mark Read</button>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
 </div>
+{% if notifications.pages > 1 %}
+<div style="display:flex;justify-content:center;gap:8px;padding:16px;">
+  {% for p in notifications.iter_pages() %}
+    {% if p %}
+      <a href="?page={{ p }}" class="btn btn-sm {% if p == notifications.page %}btn-primary{% else %}btn-ghost{% endif %}">{{ p }}</a>
+    {% else %}
+      <span style="padding:4px 8px;">...</span>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{% else %}
+<div class="card" style="text-align:center;padding:48px;">
+  <p style="color:var(--text-muted);">No notifications yet.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+function markRead(id, btn) {
+  apiPost('/portal/inbox/' + id + '/read', {}).then(function(d) {
+    if (d.success) { btn.closest('.card').style.borderLeft = 'none'; btn.remove(); }
+  });
+}
+</script>
 {% endblock %}

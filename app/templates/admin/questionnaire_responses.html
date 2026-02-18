@@ -1,0 +1,48 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}{{ questionnaire.title }} — Responses{% endblock %}
+{% block page_label %}Questionnaire Responses{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">{{ questionnaire.title }}</h1>
+  <a href="{{ url_for('admin.questionnaires') }}" class="btn btn-outline">Back to Questionnaires</a>
+</div>
+
+{% if questionnaire.description %}
+<div class="card" style="margin-bottom:24px;padding:16px;">
+  <p style="color:var(--text-muted);">{{ questionnaire.description }}</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Responses ({{ responses|length }})</h2>
+  </div>
+  {% if responses %}
+  {% for resp in responses %}
+  <div style="border-bottom:1px solid var(--border);padding:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <strong>{{ resp.client.full_name }} ({{ resp.client.email }})</strong>
+      <span style="font-size:.82rem;color:var(--text-muted);">{{ resp.created_at.strftime('%b %d, %Y %H:%M') }}</span>
+    </div>
+    {% for q in questionnaire.questions %}
+    <div style="margin-bottom:12px;">
+      <div style="font-weight:600;font-size:.88rem;margin-bottom:4px;">{{ q.label }}</div>
+      <div style="padding:8px 12px;background:var(--surface-alt);border-radius:6px;font-size:.88rem;">
+        {% set answer = resp.answers.get(q.label|string, resp.answers.get(loop.index0|string, '')) %}
+        {% if answer is iterable and answer is not string %}
+          {{ answer|join(', ') }}
+        {% else %}
+          {{ answer or '(no answer)' }}
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% else %}
+  <div style="text-align:center;padding:48px;color:var(--text-muted);">
+    No responses yet.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

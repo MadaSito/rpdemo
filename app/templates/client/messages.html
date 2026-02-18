@@ -1,0 +1,100 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}Messages — ReadyPackets{% endblock %}
+{% block page_label %}Messages{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">Messages</h1>
+  <button class="btn btn-primary" onclick="document.getElementById('newMsgModal').style.display='flex'">New Message</button>
+</div>
+
+{% if messages %}
+<div style="display:grid;gap:12px;">
+  {% for msg in messages %}
+  <div class="card" style="padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+      <div>
+        <div style="font-weight:600;">{{ msg.subject }}</div>
+        <div style="font-size:.82rem;color:var(--text-muted);">
+          {% if msg.sender_id == current_user.id %}To: {{ msg.recipient.full_name }}{% else %}From: {{ msg.sender.full_name }}{% endif %}
+          &middot; {{ msg.created_at.strftime('%b %d, %Y %H:%M') }}
+        </div>
+      </div>
+      {% if not msg.is_read and msg.recipient_id == current_user.id %}
+      <span class="status status-pending" style="font-size:.75rem;">New</span>
+      {% endif %}
+    </div>
+    <div style="font-size:.9rem;margin-bottom:12px;">{{ msg.body }}</div>
+
+    <!-- Replies -->
+    {% for reply in msg.replies %}
+    <div style="margin-left:20px;padding:10px;border-left:3px solid var(--border);margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <strong style="font-size:.82rem;">{{ reply.sender.full_name }}</strong>
+        <span style="font-size:.78rem;color:var(--text-muted);">{{ reply.created_at.strftime('%b %d %H:%M') }}</span>
+      </div>
+      <div style="font-size:.88rem;">{{ reply.body }}</div>
+    </div>
+    {% endfor %}
+
+    <!-- Reply Form -->
+    <div style="margin-top:8px;display:flex;gap:8px;">
+      <input class="form-input reply-input" data-id="{{ msg.id }}" placeholder="Type a reply..." style="flex:1;">
+      <button class="btn btn-sm btn-outline" onclick="replyMsg({{ msg.id }}, this)">Reply</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:48px;">
+  <p style="color:var(--text-muted);">No messages yet. Start a conversation with your account manager.</p>
+</div>
+{% endif %}
+
+<!-- New Message Modal -->
+<div id="newMsgModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:24px;" role="dialog" aria-modal="true" aria-label="New message">
+  <div class="card" style="max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
+    <div class="card-header">
+      <h2 class="card-title">New Message</h2>
+      <button class="btn btn-sm btn-ghost" onclick="this.closest('[role=dialog]').style.display='none'" aria-label="Close">&times;</button>
+    </div>
+    <form id="newMsgForm" onsubmit="sendNewMsg(event)">
+      <div class="form-group">
+        <label for="nm-subject">Subject <span class="req">*</span></label>
+        <input class="form-input" id="nm-subject" required>
+      </div>
+      <div class="form-group">
+        <label for="nm-body">Message <span class="req">*</span></label>
+        <textarea class="form-textarea" id="nm-body" rows="5" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Send Message</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+function sendNewMsg(e) {
+  e.preventDefault();
+  apiPost('{{ url_for("client.send_message") }}', {
+    subject: document.getElementById('nm-subject').value,
+    body: document.getElementById('nm-body').value
+  }).then(function(d) {
+    if (d.success) { announce('Message sent'); location.reload(); }
+    else announce(d.error || 'Error sending message');
+  });
+}
+
+function replyMsg(msgId, btn) {
+  var input = btn.parentElement.querySelector('.reply-input');
+  var body = input.value.trim();
+  if (!body) return;
+  btn.disabled = true;
+  apiPost('/portal/messages/' + msgId + '/reply', { body: body })
+    .then(function(d) {
+      if (d.success) { announce('Reply sent'); location.reload(); }
+      else { announce(d.error || 'Error'); btn.disabled = false; }
+    });
+}
+</script>
+{% endblock %}

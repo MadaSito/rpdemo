@@ -1,0 +1,122 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}{{ questionnaire.title }} — ReadyPackets{% endblock %}
+{% block page_label %}Fill Questionnaire{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">{{ questionnaire.title }}</h1>
+  <a href="{{ url_for('client.questionnaires') }}" class="btn btn-outline">Back</a>
+</div>
+
+{% if questionnaire.description %}
+<div class="card" style="margin-bottom:24px;padding:16px;">
+  <p style="color:var(--text-muted);">{{ questionnaire.description }}</p>
+</div>
+{% endif %}
+
+{% if existing %}
+<div class="card" style="margin-bottom:24px;padding:16px;background:var(--success-bg,#d4edda);border-left:4px solid var(--success,#28a745);">
+  <strong>You have already submitted this questionnaire.</strong> You can update your answers below.
+</div>
+{% endif %}
+
+<form id="qForm" onsubmit="submitAnswers(event)">
+  <div class="card" style="padding:24px;">
+    {% for q in questionnaire.questions %}
+    <div class="form-group" style="margin-bottom:20px;{% if not loop.last %}padding-bottom:20px;border-bottom:1px solid var(--border);{% endif %}">
+      <label style="font-weight:600;font-size:.95rem;margin-bottom:8px;display:block;">
+        {{ loop.index }}. {{ q.label }}
+        {% if q.required %}<span class="req">*</span>{% endif %}
+      </label>
+
+      {% set ans = existing.answers.get(q.label, '') if existing else '' %}
+
+      {% if q.type == 'text' %}
+        <input class="form-input q-answer" data-label="{{ q.label }}" value="{{ ans }}" {% if q.required %}required{% endif %}>
+
+      {% elif q.type == 'textarea' %}
+        <textarea class="form-textarea q-answer" data-label="{{ q.label }}" rows="4" {% if q.required %}required{% endif %}>{{ ans }}</textarea>
+
+      {% elif q.type == 'select' %}
+        <select class="form-select q-answer" data-label="{{ q.label }}" {% if q.required %}required{% endif %}>
+          <option value="">Select...</option>
+          {% for opt in q.options %}
+          <option {% if ans == opt %}selected{% endif %}>{{ opt }}</option>
+          {% endfor %}
+        </select>
+
+      {% elif q.type == 'radio' %}
+        {% for opt in q.options %}
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;">
+          <input type="radio" name="q_{{ loop.parent.loop.index0 }}" class="q-answer-radio" data-label="{{ q.label }}" value="{{ opt }}" {% if ans == opt %}checked{% endif %}>
+          {{ opt }}
+        </label>
+        {% endfor %}
+
+      {% elif q.type == 'checkbox' %}
+        {% for opt in q.options %}
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;">
+          <input type="checkbox" class="q-answer-check" data-label="{{ q.label }}" value="{{ opt }}" {% if ans is iterable and ans is not string and opt in ans %}checked{% endif %}>
+          {{ opt }}
+        </label>
+        {% endfor %}
+
+      {% elif q.type == 'file' %}
+        <input type="file" class="form-input q-answer" data-label="{{ q.label }}">
+        <div style="font-size:.78rem;color:var(--text-muted);margin-top:4px;">File upload is saved as filename reference.</div>
+
+      {% else %}
+        <input class="form-input q-answer" data-label="{{ q.label }}" value="{{ ans }}" {% if q.required %}required{% endif %}>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <button type="submit" class="btn btn-primary" style="width:100%;margin-top:16px;" id="submitBtn">
+      {{ 'Update Answers' if existing else 'Submit Questionnaire' }}
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+function submitAnswers(e) {
+  e.preventDefault();
+  var answers = {};
+
+  document.querySelectorAll('.q-answer').forEach(function(el) {
+    if (el.type === 'file') {
+      answers[el.dataset.label] = el.files.length ? el.files[0].name : '';
+    } else {
+      answers[el.dataset.label] = el.value;
+    }
+  });
+
+  document.querySelectorAll('.q-answer-radio:checked').forEach(function(el) {
+    answers[el.dataset.label] = el.value;
+  });
+
+  var checkGroups = {};
+  document.querySelectorAll('.q-answer-check:checked').forEach(function(el) {
+    if (!checkGroups[el.dataset.label]) checkGroups[el.dataset.label] = [];
+    checkGroups[el.dataset.label].push(el.value);
+  });
+  Object.keys(checkGroups).forEach(function(k) { answers[k] = checkGroups[k]; });
+
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('submitBtn').textContent = 'Submitting...';
+
+  apiPost('{{ url_for("client.submit_questionnaire", q_id=questionnaire.id) }}', {
+    answers: answers
+  }).then(function(d) {
+    if (d.success) {
+      announce('Questionnaire submitted successfully');
+      window.location.href = '{{ url_for("client.questionnaires") }}';
+    } else {
+      announce(d.error || 'Error submitting questionnaire');
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('submitBtn').textContent = 'Submit Questionnaire';
+    }
+  });
+}
+</script>
+{% endblock %}

@@ -1,11 +1,62 @@
 {% extends "layouts/portal_base.html" %}
-{% block title %}Files — ReadyPackets{% endblock %}
+{% block title %}Files — ReadyPackets Admin{% endblock %}
 {% block page_label %}Files{% endblock %}
 {% block content %}
 <div class="section-header">
-  <h1 class="section-title">Files</h1>
+  <h1 class="section-title">All Files</h1>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <select class="form-select" onchange="location.href='?user_id='+this.value" style="width:auto;">
+      <option value="">All Clients</option>
+      {% for c in clients %}
+      <option value="{{ c.id }}" {% if user_filter == c.id %}selected{% endif %}>{{ c.full_name }}</option>
+      {% endfor %}
+    </select>
+  </div>
 </div>
+
 <div class="card">
-  <p>This page template is ready for customization. See the blueprint routes for data context.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">File Name</th>
+          <th scope="col">Owner</th>
+          <th scope="col">Category</th>
+          <th scope="col">Size</th>
+          <th scope="col">Storage</th>
+          <th scope="col">Uploaded</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in documents.items %}
+        <tr>
+          <td style="font-weight:600;">{{ doc.original_filename }}</td>
+          <td>{{ doc.owner.full_name if doc.owner else 'N/A' }}</td>
+          <td><span class="status status-confirmed">{{ doc.category or 'upload' }}</span></td>
+          <td>{% if doc.file_size %}{{ (doc.file_size / 1048576)|round(2) }} MB{% else %}-{% endif %}</td>
+          <td style="font-size:.82rem;">{{ doc.storage_provider }}</td>
+          <td style="font-size:.82rem;white-space:nowrap;">{{ doc.created_at.strftime('%b %d, %Y') }}</td>
+          <td>
+            <a href="{{ url_for('admin.download_file', doc_id=doc.id) }}" class="btn btn-sm btn-outline">Download</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px;">No files found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if documents.pages > 1 %}
+  <div style="display:flex;justify-content:center;gap:8px;padding:16px;">
+    {% for p in documents.iter_pages() %}
+      {% if p %}
+        <a href="?page={{ p }}{% if user_filter %}&user_id={{ user_filter }}{% endif %}" class="btn btn-sm {% if p == documents.page %}btn-primary{% else %}btn-ghost{% endif %}">{{ p }}</a>
+      {% else %}
+        <span style="padding:4px 8px;">...</span>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

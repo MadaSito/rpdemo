@@ -1,11 +1,89 @@
 {% extends "layouts/portal_base.html" %}
-{% block title %}Order Detail — ReadyPackets{% endblock %}
+{% block title %}{{ order.order_number }} — ReadyPackets{% endblock %}
 {% block page_label %}Order Detail{% endblock %}
 {% block content %}
 <div class="section-header">
-  <h1 class="section-title">Order Detail</h1>
+  <h1 class="section-title">{{ order.order_number }}</h1>
+  <a href="{{ url_for('client.orders') }}" class="btn btn-outline">Back to Orders</a>
 </div>
-<div class="card">
-  <p>This page template is ready for customization. See the blueprint routes for data context.</p>
+
+<!-- Order Info -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:24px;">
+  <div class="card" style="padding:20px;">
+    <div style="font-size:.82rem;color:var(--text-muted);margin-bottom:4px;">Service</div>
+    <div style="font-weight:700;font-size:1.1rem;">{{ order.service_type or order.title }}</div>
+    {% if order.plan_tier %}<div style="font-size:.88rem;color:var(--text-muted);">{{ order.plan_tier }} Plan</div>{% endif %}
+  </div>
+  <div class="card" style="padding:20px;">
+    <div style="font-size:.82rem;color:var(--text-muted);margin-bottom:4px;">Status</div>
+    <span class="status status-{{ order.status }}" style="font-size:1rem;">{{ order.status|replace('_',' ')|title }}</span>
+  </div>
+  <div class="card" style="padding:20px;">
+    <div style="font-size:.82rem;color:var(--text-muted);margin-bottom:4px;">Amount</div>
+    <div style="font-weight:700;font-size:1.1rem;">{% if order.amount %}${{ '%.2f'|format(order.amount) }}{% else %}TBD{% endif %}</div>
+    <div style="font-size:.82rem;color:var(--text-muted);">Payment: {{ order.payment_status|title }}</div>
+  </div>
 </div>
+
+<!-- Progress Tracker -->
+<div class="card" style="padding:24px;margin-bottom:24px;">
+  <h2 style="font-size:1rem;margin-bottom:16px;">Order Progress</h2>
+  <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:8px;">
+    <span>{{ order.current_step or 'Processing' }}</span>
+    <span style="font-weight:700;">{{ order.progress }}%</span>
+  </div>
+  <div class="progress" role="progressbar" aria-valuenow="{{ order.progress }}" aria-valuemin="0" aria-valuemax="100" style="height:12px;">
+    <div class="progress-fill" style="width:{{ order.progress }}%;transition:width .5s;"></div>
+  </div>
+
+  {% set steps = ['Order Placed', 'In Review', 'In Progress', 'Quality Check', 'Completed'] %}
+  <div class="order-tracker" style="margin-top:24px;">
+    <div style="display:flex;justify-content:space-between;position:relative;">
+      <div style="position:absolute;top:14px;left:5%;right:5%;height:3px;background:var(--border);z-index:0;">
+        <div style="height:100%;background:var(--accent);width:{{ order.progress }}%;transition:width .5s;"></div>
+      </div>
+      {% for step in steps %}
+      {% set step_pct = (loop.index0 / (steps|length - 1) * 100)|int %}
+      <div style="text-align:center;z-index:1;flex:1;">
+        <div style="width:28px;height:28px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;{% if order.progress >= step_pct %}background:var(--accent);color:white;{% else %}background:var(--surface-alt);color:var(--text-muted);border:2px solid var(--border);{% endif %}">
+          {% if order.progress >= step_pct %}&#10003;{% else %}{{ loop.index }}{% endif %}
+        </div>
+        <div style="font-size:.72rem;{% if order.progress >= step_pct %}color:var(--accent);font-weight:600;{% else %}color:var(--text-muted);{% endif %}">{{ step }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Status History -->
+{% if history %}
+<div class="card" style="margin-bottom:24px;">
+  <div class="card-header">
+    <h2 class="card-title">Status History</h2>
+  </div>
+  <div style="padding:16px;">
+    {% for h in history %}
+    <div style="display:flex;gap:16px;margin-bottom:16px;{% if not loop.last %}padding-bottom:16px;border-bottom:1px solid var(--border);{% endif %}">
+      <div style="width:12px;height:12px;border-radius:50%;background:var(--accent);margin-top:4px;flex-shrink:0;"></div>
+      <div>
+        <div style="font-weight:600;font-size:.9rem;">
+          {% if h.old_status %}{{ h.old_status|replace('_',' ')|title }} &rarr; {% endif %}{{ h.new_status|replace('_',' ')|title }}
+          {% if h.progress is not none %}<span style="color:var(--text-muted);font-weight:400;">({{ h.progress }}%)</span>{% endif %}
+        </div>
+        {% if h.note %}<div style="font-size:.85rem;color:var(--text-muted);margin-top:2px;">{{ h.note }}</div>{% endif %}
+        <div style="font-size:.78rem;color:var(--text-muted);margin-top:2px;">{{ h.created_at.strftime('%b %d, %Y at %H:%M') }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Order Description -->
+{% if order.description %}
+<div class="card" style="padding:20px;">
+  <h2 style="font-size:1rem;margin-bottom:8px;">Description</h2>
+  <p style="font-size:.9rem;color:var(--text-muted);">{{ order.description }}</p>
+</div>
+{% endif %}
 {% endblock %}

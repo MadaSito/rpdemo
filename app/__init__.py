@@ -62,6 +62,7 @@ def create_app(config_override=None):
         ALLOWED_EXTENSIONS={
             "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
             "txt", "csv", "png", "jpg", "jpeg", "gif", "zip", "rar",
+            "mp4", "webm", "mp3", "wav", "ogg", "m4a",
         },
         # Square
         SQUARE_ACCESS_TOKEN=os.getenv("SQUARE_ACCESS_TOKEN", ""),
@@ -183,7 +184,7 @@ def create_app(config_override=None):
 
     # ── Create DB tables ──
     with app.app_context():
-        from app.models import user, order, document, notification, audit_log
+        from app.models import user, order, document, notification, audit_log, questionnaire, message
         db.create_all()
 
     return app

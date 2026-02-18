@@ -1,0 +1,91 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}Messaging — ReadyPackets Admin{% endblock %}
+{% block page_label %}Messaging Center{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">Messaging Center</h1>
+</div>
+
+<div style="display:grid;grid-template-columns:280px 1fr;gap:24px;min-height:500px;">
+  <!-- Client List -->
+  <div class="card" style="overflow-y:auto;max-height:70vh;">
+    <div class="card-header"><h2 class="card-title">Clients</h2></div>
+    {% for c in clients %}
+    <a href="{{ url_for('admin.messaging', client_id=c.id) }}"
+       style="display:block;padding:12px 16px;border-bottom:1px solid var(--border);text-decoration:none;color:var(--text);{% if selected_client and selected_client.id == c.id %}background:var(--surface-alt);font-weight:600;{% endif %}">
+      {{ c.full_name }}
+      <div style="font-size:.78rem;color:var(--text-muted);">{{ c.email }}</div>
+    </a>
+    {% else %}
+    <div style="padding:24px;text-align:center;color:var(--text-muted);">No clients registered yet.</div>
+    {% endfor %}
+  </div>
+
+  <!-- Conversation -->
+  <div class="card">
+    {% if selected_client %}
+    <div class="card-header">
+      <h2 class="card-title">{{ selected_client.full_name }}</h2>
+    </div>
+
+    <!-- Compose -->
+    <div style="padding:16px;border-bottom:1px solid var(--border);">
+      <form id="msgForm" onsubmit="sendMsg(event)">
+        <div class="form-group" style="margin-bottom:8px;">
+          <input class="form-input" id="msg-subject" placeholder="Subject" required>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <textarea class="form-textarea" id="msg-body" placeholder="Type your message..." rows="3" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Send Message</button>
+      </form>
+    </div>
+
+    <!-- Messages -->
+    <div style="padding:16px;max-height:400px;overflow-y:auto;" id="msgThread">
+      {% for msg in messages %}
+      <div style="margin-bottom:16px;padding:12px;border-radius:8px;{% if msg.sender_id == current_user.id %}background:var(--accent);color:white;margin-left:40px;{% else %}background:var(--surface-alt);margin-right:40px;{% endif %}">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <strong style="font-size:.82rem;">{{ msg.sender.full_name }}</strong>
+          <span style="font-size:.78rem;opacity:.7;">{{ msg.created_at.strftime('%b %d %H:%M') }}</span>
+        </div>
+        <div style="font-weight:600;font-size:.88rem;margin-bottom:4px;">{{ msg.subject }}</div>
+        <div style="font-size:.88rem;">{{ msg.body }}</div>
+        {% for reply in msg.replies %}
+        <div style="margin-top:8px;padding:8px;border-radius:6px;{% if reply.sender_id == current_user.id %}background:rgba(255,255,255,.15);{% else %}background:rgba(0,0,0,.05);{% endif %}">
+          <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
+            <strong style="font-size:.78rem;">{{ reply.sender.full_name }}</strong>
+            <span style="font-size:.75rem;opacity:.7;">{{ reply.created_at.strftime('%b %d %H:%M') }}</span>
+          </div>
+          <div style="font-size:.85rem;">{{ reply.body }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:48px;color:var(--text-muted);">No messages yet. Start a conversation above.</div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="display:flex;align-items:center;justify-content:center;height:300px;color:var(--text-muted);">
+      Select a client to view conversation
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+function sendMsg(e) {
+  e.preventDefault();
+  apiPost('{{ url_for("admin.send_direct_message") }}', {
+    recipient_id: {{ selected_client.id if selected_client else 0 }},
+    subject: document.getElementById('msg-subject').value,
+    body: document.getElementById('msg-body').value
+  }).then(function(d) {
+    if (d.success) { announce('Message sent'); location.reload(); }
+    else announce(d.error || 'Error sending message');
+  });
+}
+</script>
+{% endblock %}

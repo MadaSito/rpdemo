@@ -1,0 +1,184 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}Sales Pitch Recordings — ReadyPackets{% endblock %}
+{% block page_label %}Recordings{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">Sales Pitch Recordings</h1>
+  <button class="btn btn-primary" onclick="document.getElementById('recordModal').style.display='flex'">New Recording</button>
+</div>
+
+<!-- Recordings List -->
+{% if recordings %}
+<div style="display:grid;gap:16px;">
+  {% for r in recordings %}
+  <div class="card" style="padding:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-weight:600;">{{ r.description or r.original_filename }}</div>
+        <div style="font-size:.82rem;color:var(--text-muted);">
+          {{ r.original_filename }} &middot;
+          {% if r.file_size %}{{ (r.file_size / 1048576)|round(1) }} MB &middot;{% endif %}
+          {{ r.created_at.strftime('%b %d, %Y %H:%M') }}
+        </div>
+      </div>
+      <a href="{{ url_for('client.download_file', doc_id=r.id) }}" class="btn btn-sm btn-outline">Download</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:48px;">
+  <p style="color:var(--text-muted);margin-bottom:16px;">No recordings yet.</p>
+  <p style="font-size:.88rem;color:var(--text-muted);">Record your sales pitch using the button above, or upload an existing recording.</p>
+</div>
+{% endif %}
+
+<!-- Record/Upload Modal -->
+<div id="recordModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:24px;" role="dialog" aria-modal="true" aria-label="Record or upload pitch">
+  <div class="card" style="max-width:600px;width:100%;max-height:90vh;overflow-y:auto;">
+    <div class="card-header">
+      <h2 class="card-title">Record / Upload Sales Pitch</h2>
+      <button class="btn btn-sm btn-ghost" onclick="closeRecordModal()" aria-label="Close">&times;</button>
+    </div>
+
+    <!-- Tabs -->
+    <div style="display:flex;border-bottom:1px solid var(--border);">
+      <button class="btn btn-ghost" id="tabRecord" onclick="showTab('record')" style="border-radius:0;border-bottom:2px solid var(--accent);font-weight:600;">Record</button>
+      <button class="btn btn-ghost" id="tabUpload" onclick="showTab('upload')" style="border-radius:0;">Upload File</button>
+    </div>
+
+    <!-- Record Tab -->
+    <div id="panelRecord" style="padding:20px;">
+      <div style="text-align:center;margin-bottom:16px;">
+        <div id="recordTimer" style="font-size:2rem;font-family:'DM Sans',sans-serif;font-weight:700;color:var(--accent);">00:00</div>
+        <div id="recordStatus" style="font-size:.82rem;color:var(--text-muted);">Ready to record</div>
+      </div>
+      <div style="display:flex;justify-content:center;gap:12px;margin-bottom:16px;">
+        <button class="btn btn-primary" id="btnStartRec" onclick="startRecording()">Start Recording</button>
+        <button class="btn btn-outline" id="btnStopRec" onclick="stopRecording()" style="display:none;">Stop</button>
+      </div>
+      <div id="previewArea" style="display:none;margin-bottom:16px;">
+        <video id="previewVideo" controls style="width:100%;border-radius:8px;"></video>
+      </div>
+      <div class="form-group">
+        <label for="rec-title">Title</label>
+        <input class="form-input" id="rec-title" placeholder="My Sales Pitch">
+      </div>
+      <button class="btn btn-primary" id="btnSaveRec" onclick="saveRecording()" style="width:100%;display:none;">Upload Recording</button>
+    </div>
+
+    <!-- Upload Tab -->
+    <div id="panelUpload" style="padding:20px;display:none;">
+      <div class="form-group">
+        <label for="upload-title">Title</label>
+        <input class="form-input" id="upload-title" placeholder="My Sales Pitch">
+      </div>
+      <div class="form-group">
+        <label for="upload-file">File (mp4, webm, mp3, wav, ogg, m4a)</label>
+        <input type="file" class="form-input" id="upload-file" accept=".mp4,.webm,.mp3,.wav,.ogg,.m4a">
+      </div>
+      <button class="btn btn-primary" onclick="uploadFile()" style="width:100%;" id="btnUpload">Upload</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+var mediaRecorder, recordedChunks = [], recordStream, timerInterval, seconds = 0;
+
+function showTab(tab) {
+  document.getElementById('panelRecord').style.display = tab === 'record' ? 'block' : 'none';
+  document.getElementById('panelUpload').style.display = tab === 'upload' ? 'block' : 'none';
+  document.getElementById('tabRecord').style.borderBottom = tab === 'record' ? '2px solid var(--accent)' : 'none';
+  document.getElementById('tabRecord').style.fontWeight = tab === 'record' ? '600' : '400';
+  document.getElementById('tabUpload').style.borderBottom = tab === 'upload' ? '2px solid var(--accent)' : 'none';
+  document.getElementById('tabUpload').style.fontWeight = tab === 'upload' ? '600' : '400';
+}
+
+function startRecording() {
+  navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+    .then(function(stream) {
+      recordStream = stream;
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      mediaRecorder.ondataavailable = function(e) { if (e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = function() {
+        stream.getTracks().forEach(function(t) { t.stop(); });
+        var blob = new Blob(recordedChunks, { type: 'video/webm' });
+        document.getElementById('previewVideo').src = URL.createObjectURL(blob);
+        document.getElementById('previewArea').style.display = 'block';
+        document.getElementById('btnSaveRec').style.display = 'block';
+        document.getElementById('recordStatus').textContent = 'Recording complete. Review and upload.';
+      };
+      mediaRecorder.start();
+      document.getElementById('btnStartRec').style.display = 'none';
+      document.getElementById('btnStopRec').style.display = 'inline-flex';
+      document.getElementById('recordStatus').textContent = 'Recording...';
+      seconds = 0;
+      timerInterval = setInterval(function() {
+        seconds++;
+        var m = Math.floor(seconds / 60).toString().padStart(2, '0');
+        var s = (seconds % 60).toString().padStart(2, '0');
+        document.getElementById('recordTimer').textContent = m + ':' + s;
+      }, 1000);
+    })
+    .catch(function(err) {
+      alert('Could not access camera/microphone: ' + err.message);
+    });
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  clearInterval(timerInterval);
+  document.getElementById('btnStartRec').style.display = 'inline-flex';
+  document.getElementById('btnStopRec').style.display = 'none';
+}
+
+function saveRecording() {
+  var blob = new Blob(recordedChunks, { type: 'video/webm' });
+  var fd = new FormData();
+  fd.append('file', blob, 'sales-pitch-' + Date.now() + '.webm');
+  fd.append('title', document.getElementById('rec-title').value || 'Sales Pitch Recording');
+  document.getElementById('btnSaveRec').disabled = true;
+  document.getElementById('btnSaveRec').textContent = 'Uploading...';
+
+  var csrf = document.querySelector('meta[name="csrf-token"]');
+  fetch('{{ url_for("client.upload_recording") }}', {
+    method: 'POST',
+    headers: csrf ? { 'X-CSRFToken': csrf.content } : {},
+    body: fd
+  }).then(function(r) { return r.json(); }).then(function(d) {
+    if (d.success) { announce('Recording uploaded'); location.reload(); }
+    else { alert(d.error || 'Upload failed'); document.getElementById('btnSaveRec').disabled = false; document.getElementById('btnSaveRec').textContent = 'Upload Recording'; }
+  });
+}
+
+function uploadFile() {
+  var fileInput = document.getElementById('upload-file');
+  if (!fileInput.files.length) { alert('Select a file first.'); return; }
+  var fd = new FormData();
+  fd.append('file', fileInput.files[0]);
+  fd.append('title', document.getElementById('upload-title').value || fileInput.files[0].name);
+  document.getElementById('btnUpload').disabled = true;
+  document.getElementById('btnUpload').textContent = 'Uploading...';
+
+  var csrf = document.querySelector('meta[name="csrf-token"]');
+  fetch('{{ url_for("client.upload_recording") }}', {
+    method: 'POST',
+    headers: csrf ? { 'X-CSRFToken': csrf.content } : {},
+    body: fd
+  }).then(function(r) { return r.json(); }).then(function(d) {
+    if (d.success) { announce('File uploaded'); location.reload(); }
+    else { alert(d.error || 'Upload failed'); document.getElementById('btnUpload').disabled = false; document.getElementById('btnUpload').textContent = 'Upload'; }
+  });
+}
+
+function closeRecordModal() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  if (recordStream) recordStream.getTracks().forEach(function(t) { t.stop(); });
+  clearInterval(timerInterval);
+  document.getElementById('recordModal').style.display = 'none';
+}
+</script>
+{% endblock %}

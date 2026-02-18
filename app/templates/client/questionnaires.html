@@ -1,0 +1,37 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}Questionnaires — ReadyPackets{% endblock %}
+{% block page_label %}Questionnaires{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">Questionnaires</h1>
+</div>
+
+{% if questionnaires %}
+<div style="display:grid;gap:16px;">
+  {% for q in questionnaires %}
+  <div class="card" style="padding:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;">
+      <div>
+        <h3 style="margin:0 0 4px;">{{ q.title }}</h3>
+        {% if q.description %}
+        <p style="color:var(--text-muted);font-size:.88rem;margin:0 0 8px;">{{ q.description }}</p>
+        {% endif %}
+        <div style="font-size:.82rem;color:var(--text-muted);">{{ q.questions|length }} questions &middot; {{ q.created_at.strftime('%b %d, %Y') }}</div>
+      </div>
+      <div>
+        {% if q.id in my_responses %}
+          <span class="status status-confirmed">Completed</span>
+        {% else %}
+          <a href="{{ url_for('client.questionnaire_detail', q_id=q.id) }}" class="btn btn-primary">Fill Out</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:48px;">
+  <p style="color:var(--text-muted);">No questionnaires available at this time.</p>
+</div>
+{% endif %}
+{% endblock %}

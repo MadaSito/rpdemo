@@ -7,13 +7,15 @@ file collection, cloud storage settings, analytics, and audit logs.
 
 import json
 from flask import (Blueprint, render_template, request, jsonify,
-                   redirect, url_for, abort, current_app)
+                   redirect, url_for, abort, current_app, send_file)
 from flask_login import login_required, current_user
 from app import db
 from app.models.user import User
 from app.models.order import Order, OrderStatusHistory, FormSubmission
 from app.models.document import Document
 from app.models.notification import Notification, AuditLog
+from app.models.questionnaire import Questionnaire, QuestionnaireResponse
+from app.models.message import Message
 from app.services.notifications import send_notification, send_order_update_notification
 from app.services.storage import StorageService
 
@@ -353,3 +355,157 @@ def trigger_auto_status():
                                         progress=progress, step=step)
 
     return jsonify(success=True, message=f"Automation scheduled for order {order_id}")
+
+
+# ═══════════════════════════════════════════════
+# QUESTIONNAIRES
+# ═══════════════════════════════════════════════
+
+@admin_bp.route("/questionnaires")
+@login_required
+@admin_required
+def questionnaires():
+    page = request.args.get("page", 1, type=int)
+    qs = Questionnaire.query.order_by(Questionnaire.created_at.desc()).paginate(page=page, per_page=20)
+    clients = User.query.filter_by(role="client", is_active=True).order_by(User.last_name).all()
+    return render_template("admin/questionnaires.html", questionnaires=qs, clients=clients)
+
+
+@admin_bp.route("/questionnaires/create", methods=["POST"])
+@login_required
+@admin_required
+def create_questionnaire():
+    data = request.get_json()
+    if not data:
+        return jsonify(success=False, error="Invalid request."), 400
+
+    title = data.get("title", "").strip()
+    description = data.get("description", "").strip()
+    questions = data.get("questions", [])
+    assigned_to_id = data.get("assigned_to_id")
+    order_id = data.get("order_id")
+
+    if not title or not questions:
+        return jsonify(success=False, error="Title and at least one question are required."), 400
+
+    q = Questionnaire(
+        title=title,
+        description=description,
+        created_by_id=current_user.id,
+        assigned_to_id=assigned_to_id,
+        order_id=order_id,
+    )
+    q.questions = questions
+    db.session.add(q)
+    db.session.commit()
+
+    AuditLog.log(action="questionnaire_create", user_id=current_user.id,
+                 resource_type="questionnaire", resource_id=q.id,
+                 details=f"title={title} | questions={len(questions)}")
+
+    if assigned_to_id:
+        send_notification(
+            assigned_to_id,
+            f"New Questionnaire: {title}",
+            f"You have a new questionnaire to fill out: <strong>{title}</strong>. "
+            f"Please visit your portal to complete it.",
+            notification_type="info", channel="both",
+            sender_id=current_user.id,
+        )
+
+    return jsonify(success=True, questionnaire_id=q.id)
+
+
+@admin_bp.route("/questionnaires/<int:q_id>/responses")
+@login_required
+@admin_required
+def questionnaire_responses(q_id):
+    q = Questionnaire.query.get_or_404(q_id)
+    responses = QuestionnaireResponse.query.filter_by(questionnaire_id=q_id).order_by(
+        QuestionnaireResponse.created_at.desc()).all()
+    return render_template("admin/questionnaire_responses.html", questionnaire=q, responses=responses)
+
+
+# ═══════════════════════════════════════════════
+# FILE DOWNLOAD (Admin)
+# ═══════════════════════════════════════════════
+
+@admin_bp.route("/files/<int:doc_id>/download")
+@login_required
+@admin_required
+def download_file(doc_id):
+    doc = Document.query.get_or_404(doc_id)
+    backend = StorageService.get_backend()
+    file_obj = backend.download(doc.storage_path)
+    if file_obj is None:
+        abort(404)
+
+    AuditLog.log(action="file_download", user_id=current_user.id,
+                 resource_type="document", resource_id=doc.id,
+                 details=f"file={doc.original_filename}")
+
+    return send_file(file_obj, download_name=doc.original_filename,
+                     as_attachment=True, mimetype=doc.mime_type)
+
+
+# ═══════════════════════════════════════════════
+# MESSAGING CENTER (Admin)
+# ═══════════════════════════════════════════════
+
+@admin_bp.route("/messaging")
+@login_required
+@admin_required
+def messaging():
+    client_id = request.args.get("client_id", type=int)
+    clients = User.query.filter_by(role="client", is_active=True).order_by(User.last_name).all()
+    messages = []
+    selected_client = None
+    if client_id:
+        selected_client = User.query.get(client_id)
+        messages = Message.query.filter(
+            ((Message.sender_id == current_user.id) & (Message.recipient_id == client_id)) |
+            ((Message.sender_id == client_id) & (Message.recipient_id == current_user.id))
+        ).filter(Message.parent_id.is_(None)).order_by(Message.created_at.desc()).all()
+        Message.query.filter_by(recipient_id=current_user.id, sender_id=client_id, is_read=False).update({"is_read": True})
+        db.session.commit()
+    return render_template("admin/messaging.html", clients=clients, messages=messages,
+                           selected_client=selected_client)
+
+
+@admin_bp.route("/messaging/send", methods=["POST"])
+@login_required
+@admin_required
+def send_direct_message():
+    data = request.get_json()
+    if not data:
+        return jsonify(success=False, error="Invalid request."), 400
+
+    recipient_id = data.get("recipient_id")
+    subject = data.get("subject", "").strip()
+    body = data.get("body", "").strip()
+    order_id = data.get("order_id")
+    parent_id = data.get("parent_id")
+
+    if not recipient_id or not subject or not body:
+        return jsonify(success=False, error="Recipient, subject, and body are required."), 400
+
+    msg = Message(
+        sender_id=current_user.id,
+        recipient_id=recipient_id,
+        subject=subject,
+        body=body,
+        order_id=order_id,
+        parent_id=parent_id,
+    )
+    db.session.add(msg)
+    db.session.commit()
+
+    send_notification(
+        recipient_id,
+        f"New Message: {subject}",
+        body[:200],
+        notification_type="message", channel="both",
+        sender_id=current_user.id,
+    )
+
+    return jsonify(success=True, message_id=msg.id)

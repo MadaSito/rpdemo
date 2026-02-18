@@ -1,0 +1,154 @@
+{% extends "layouts/portal_base.html" %}
+{% block title %}Questionnaires — ReadyPackets Admin{% endblock %}
+{% block page_label %}Questionnaires{% endblock %}
+{% block content %}
+<div class="section-header">
+  <h1 class="section-title">Questionnaires</h1>
+  <button class="btn btn-primary" onclick="document.getElementById('createQModal').style.display='flex'">+ Create Questionnaire</button>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Title</th>
+          <th scope="col">Questions</th>
+          <th scope="col">Assigned To</th>
+          <th scope="col">Responses</th>
+          <th scope="col">Created</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in questionnaires.items %}
+        <tr>
+          <td style="font-weight:600;">{{ q.title }}</td>
+          <td>{{ q.questions|length }}</td>
+          <td>{{ q.assigned_to.full_name if q.assigned_to else 'All Clients' }}</td>
+          <td>{{ q.responses.count() }}</td>
+          <td style="font-size:.82rem;">{{ q.created_at.strftime('%b %d, %Y') }}</td>
+          <td>
+            <a href="{{ url_for('admin.questionnaire_responses', q_id=q.id) }}" class="btn btn-sm btn-ghost">View Responses</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:32px;">No questionnaires yet. Create one to get started.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if questionnaires.pages > 1 %}
+  <div style="display:flex;justify-content:center;gap:8px;padding:16px;">
+    {% for p in questionnaires.iter_pages() %}
+      {% if p %}
+        <a href="?page={{ p }}" class="btn btn-sm {% if p == questionnaires.page %}btn-primary{% else %}btn-ghost{% endif %}">{{ p }}</a>
+      {% else %}
+        <span style="padding:4px 8px;">...</span>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Create Questionnaire Modal -->
+<div id="createQModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:24px;" role="dialog" aria-modal="true" aria-label="Create questionnaire">
+  <div class="card" style="max-width:700px;width:100%;max-height:90vh;overflow-y:auto;">
+    <div class="card-header">
+      <h2 class="card-title">Create Questionnaire</h2>
+      <button class="btn btn-sm btn-ghost" onclick="this.closest('[role=dialog]').style.display='none'" aria-label="Close">&times;</button>
+    </div>
+    <form id="createQForm" onsubmit="submitQuestionnaire(event)">
+      <div class="form-group">
+        <label for="q-title">Title <span class="req">*</span></label>
+        <input class="form-input" id="q-title" required>
+      </div>
+      <div class="form-group">
+        <label for="q-desc">Description</label>
+        <textarea class="form-textarea" id="q-desc" rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="q-assign">Assign To</label>
+        <select class="form-select" id="q-assign">
+          <option value="">All Clients</option>
+          {% for c in clients %}
+          <option value="{{ c.id }}">{{ c.full_name }} ({{ c.email }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label style="font-weight:600;margin-bottom:8px;display:block;">Questions</label>
+        <div id="questionsList"></div>
+        <button type="button" class="btn btn-outline" onclick="addQuestion()" style="margin-top:8px;">+ Add Question</button>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%">Create Questionnaire</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+var qCount = 0;
+function addQuestion() {
+  qCount++;
+  var div = document.createElement('div');
+  div.className = 'card';
+  div.style.cssText = 'padding:12px;margin-bottom:8px;background:var(--surface-alt);';
+  div.innerHTML = '<div class="form-group" style="margin-bottom:8px;">' +
+    '<input class="form-input q-label" placeholder="Question text" required>' +
+    '</div>' +
+    '<div class="form-row" style="gap:8px;">' +
+    '<select class="form-select q-type" onchange="toggleOptions(this)" style="flex:0 0 140px;">' +
+    '<option value="text">Short Text</option>' +
+    '<option value="textarea">Long Text</option>' +
+    '<option value="select">Dropdown</option>' +
+    '<option value="radio">Multiple Choice</option>' +
+    '<option value="checkbox">Checkboxes</option>' +
+    '<option value="file">File Upload</option>' +
+    '</select>' +
+    '<input class="form-input q-options" placeholder="Options (comma-separated)" style="display:none;">' +
+    '<div style="display:flex;align-items:center;gap:4px;">' +
+    '<input type="checkbox" class="q-required" checked> <span style="font-size:.82rem;">Required</span>' +
+    '</div>' +
+    '<button type="button" class="btn btn-sm btn-ghost" onclick="this.closest(\'.card\').remove()" style="color:var(--error);">&times;</button>' +
+    '</div>';
+  document.getElementById('questionsList').appendChild(div);
+}
+
+function toggleOptions(sel) {
+  var opts = sel.parentElement.querySelector('.q-options');
+  opts.style.display = ['select','radio','checkbox'].includes(sel.value) ? 'block' : 'none';
+}
+
+function submitQuestionnaire(e) {
+  e.preventDefault();
+  var cards = document.querySelectorAll('#questionsList .card');
+  var questions = [];
+  cards.forEach(function(c, i) {
+    questions.push({
+      label: c.querySelector('.q-label').value,
+      type: c.querySelector('.q-type').value,
+      options: c.querySelector('.q-options').value.split(',').map(function(s){return s.trim()}).filter(Boolean),
+      required: c.querySelector('.q-required').checked,
+      order: i
+    });
+  });
+  if (!questions.length) { alert('Add at least one question.'); return; }
+  var assignId = document.getElementById('q-assign').value;
+  apiPost('{{ url_for("admin.create_questionnaire") }}', {
+    title: document.getElementById('q-title').value,
+    description: document.getElementById('q-desc').value,
+    questions: questions,
+    assigned_to_id: assignId ? parseInt(assignId) : null
+  }).then(function(d) {
+    if (d.success) { announce('Questionnaire created'); location.reload(); }
+    else announce(d.error || 'Error creating questionnaire');
+  });
+}
+
+addQuestion();
+</script>
+{% endblock %}

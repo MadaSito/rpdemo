@@ -1,11 +1,72 @@
 {% extends "layouts/portal_base.html" %}
-{% block title %}Orders — ReadyPackets{% endblock %}
+{% block title %}Orders — ReadyPackets Admin{% endblock %}
 {% block page_label %}Orders{% endblock %}
 {% block content %}
 <div class="section-header">
   <h1 class="section-title">Orders</h1>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <select class="form-select" onchange="location.href='?status='+this.value" style="width:auto;">
+      <option value="" {% if not status_filter %}selected{% endif %}>All Statuses</option>
+      <option value="pending" {% if status_filter=='pending' %}selected{% endif %}>Pending</option>
+      <option value="confirmed" {% if status_filter=='confirmed' %}selected{% endif %}>Confirmed</option>
+      <option value="in_progress" {% if status_filter=='in_progress' %}selected{% endif %}>In Progress</option>
+      <option value="review" {% if status_filter=='review' %}selected{% endif %}>Review</option>
+      <option value="completed" {% if status_filter=='completed' %}selected{% endif %}>Completed</option>
+      <option value="cancelled" {% if status_filter=='cancelled' %}selected{% endif %}>Cancelled</option>
+    </select>
+  </div>
 </div>
+
 <div class="card">
-  <p>This page template is ready for customization. See the blueprint routes for data context.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Order #</th>
+          <th scope="col">Client</th>
+          <th scope="col">Service</th>
+          <th scope="col">Amount</th>
+          <th scope="col">Status</th>
+          <th scope="col">Progress</th>
+          <th scope="col">Date</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in orders.items %}
+        <tr>
+          <td><a href="{{ url_for('admin.order_detail', order_id=order.id) }}" style="color:var(--accent);font-weight:600;">{{ order.order_number }}</a></td>
+          <td>{{ order.client.full_name if order.client else 'N/A' }}</td>
+          <td>{{ order.service_type or '-' }}</td>
+          <td>{% if order.amount %}${{ '%.2f'|format(order.amount) }}{% else %}-{% endif %}</td>
+          <td><span class="status status-{{ order.status }}">{{ order.status|replace('_',' ')|title }}</span></td>
+          <td>
+            <div class="progress" role="progressbar" aria-valuenow="{{ order.progress }}" aria-valuemin="0" aria-valuemax="100" style="min-width:80px;">
+              <div class="progress-fill" style="width:{{ order.progress }}%"></div>
+            </div>
+            <span style="font-size:.75rem;color:var(--text-muted);">{{ order.progress }}%</span>
+          </td>
+          <td style="font-size:.82rem;white-space:nowrap;">{{ order.created_at.strftime('%b %d, %Y') }}</td>
+          <td>
+            <a href="{{ url_for('admin.order_detail', order_id=order.id) }}" class="btn btn-sm btn-ghost">Manage</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:32px;">No orders found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if orders.pages > 1 %}
+  <div style="display:flex;justify-content:center;gap:8px;padding:16px;">
+    {% for p in orders.iter_pages() %}
+      {% if p %}
+        <a href="?page={{ p }}&status={{ status_filter }}" class="btn btn-sm {% if p == orders.page %}btn-primary{% else %}btn-ghost{% endif %}">{{ p }}</a>
+      {% else %}
+        <span style="padding:4px 8px;">...</span>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

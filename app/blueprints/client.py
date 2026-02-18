@@ -14,6 +14,8 @@ from app.models.user import User, DelegatedAccess
 from app.models.order import Order, FormSubmission
 from app.models.document import Document
 from app.models.notification import Notification, AuditLog
+from app.models.questionnaire import Questionnaire, QuestionnaireResponse
+from app.models.message import Message
 from app.services.storage import StorageService
 
 client_bp = Blueprint("client", __name__)
@@ -374,3 +376,247 @@ def checkout_complete():
         if order and order.client_id != current_user.id:
             order = None
     return render_template("client/checkout_complete.html", order=order)
+
+
+# ═══════════════════════════════════════════════
+# QUESTIONNAIRES (Client)
+# ═══════════════════════════════════════════════
+
+@client_bp.route("/questionnaires")
+@login_required
+def questionnaires():
+    qs = Questionnaire.query.filter(
+        (Questionnaire.assigned_to_id == current_user.id) |
+        (Questionnaire.assigned_to_id.is_(None))
+    ).filter_by(is_active=True).order_by(Questionnaire.created_at.desc()).all()
+    my_responses = {r.questionnaire_id: r for r in
+                    QuestionnaireResponse.query.filter_by(client_id=current_user.id).all()}
+    return render_template("client/questionnaires.html", questionnaires=qs, my_responses=my_responses)
+
+
+@client_bp.route("/questionnaires/<int:q_id>")
+@login_required
+def questionnaire_detail(q_id):
+    q = Questionnaire.query.get_or_404(q_id)
+    if q.assigned_to_id and q.assigned_to_id != current_user.id:
+        abort(403)
+    existing = QuestionnaireResponse.query.filter_by(
+        questionnaire_id=q_id, client_id=current_user.id).first()
+    return render_template("client/questionnaire_fill.html", questionnaire=q, existing=existing)
+
+
+@client_bp.route("/questionnaires/<int:q_id>/submit", methods=["POST"])
+@login_required
+def submit_questionnaire(q_id):
+    q = Questionnaire.query.get_or_404(q_id)
+    if q.assigned_to_id and q.assigned_to_id != current_user.id:
+        abort(403)
+
+    data = request.get_json()
+    if not data:
+        return jsonify(success=False, error="Invalid request."), 400
+
+    answers = data.get("answers", {})
+    existing = QuestionnaireResponse.query.filter_by(
+        questionnaire_id=q_id, client_id=current_user.id).first()
+
+    if existing:
+        existing.answers = answers
+        existing.status = "submitted"
+    else:
+        resp = QuestionnaireResponse(
+            questionnaire_id=q_id,
+            client_id=current_user.id,
+        )
+        resp.answers = answers
+        db.session.add(resp)
+
+    db.session.commit()
+
+    AuditLog.log(action="questionnaire_submit", user_id=current_user.id,
+                 resource_type="questionnaire", resource_id=q_id)
+
+    from app.services.notifications import send_notification
+    admins = User.query.filter_by(role="admin", is_active=True).all()
+    for admin in admins:
+        send_notification(
+            admin.id,
+            f"Questionnaire Response: {q.title}",
+            f"{current_user.full_name} submitted a response to <strong>{q.title}</strong>.",
+            notification_type="info", channel="portal",
+            sender_id=current_user.id,
+        )
+
+    return jsonify(success=True)
+
+
+# ═══════════════════════════════════════════════
+# SALES PITCH RECORDING
+# ═══════════════════════════════════════════════
+
+@client_bp.route("/recordings")
+@login_required
+def recordings():
+    docs = Document.query.filter_by(
+        owner_id=current_user.id, category="recording"
+    ).order_by(Document.created_at.desc()).all()
+    return render_template("client/recordings.html", recordings=docs)
+
+
+@client_bp.route("/recordings/upload", methods=["POST"])
+@login_required
+def upload_recording():
+    if "file" not in request.files:
+        return jsonify(success=False, error="No file provided."), 400
+
+    file = request.files["file"]
+    if not file.filename:
+        return jsonify(success=False, error="No file selected."), 400
+
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+    allowed = {"mp4", "webm", "mp3", "wav", "ogg", "m4a"}
+    if ext not in allowed:
+        return jsonify(success=False, error=f"File type .{ext} not allowed. Use mp4, webm, mp3, wav, ogg, or m4a."), 400
+
+    title = request.form.get("title", file.filename)
+    order_id = request.form.get("order_id", type=int)
+
+    try:
+        backend = StorageService.get_backend()
+        result = backend.upload(file, current_user.id, file.filename, subfolder="recordings")
+
+        doc = Document(
+            owner_id=current_user.id,
+            order_id=order_id,
+            filename=file.filename.rsplit("/", 1)[-1],
+            original_filename=file.filename,
+            file_size=file.content_length or 0,
+            mime_type=file.content_type,
+            storage_provider=result["provider"],
+            storage_path=result["path"],
+            cloud_file_id=result.get("cloud_id"),
+            category="recording",
+            description=title,
+            uploaded_by_id=current_user.id,
+        )
+        db.session.add(doc)
+        db.session.commit()
+
+        AuditLog.log(action="recording_upload", user_id=current_user.id,
+                     resource_type="document", resource_id=doc.id,
+                     details=f"file={file.filename}")
+
+        admins = User.query.filter_by(role="admin", is_active=True).all()
+        from app.services.notifications import send_notification
+        for admin in admins:
+            send_notification(
+                admin.id,
+                f"New Recording from {current_user.full_name}",
+                f"{current_user.full_name} uploaded a sales pitch recording: <strong>{title}</strong>.",
+                notification_type="info", channel="portal",
+                sender_id=current_user.id,
+            )
+
+        return jsonify(success=True, document_id=doc.id, filename=doc.filename)
+
+    except Exception as e:
+        current_app.logger.error("RECORDING UPLOAD ERROR | user=%s | error=%s",
+                                 current_user.id, str(e))
+        return jsonify(success=False, error="Upload failed. Please try again."), 500
+
+
+# ═══════════════════════════════════════════════
+# MESSAGING CENTER (Client)
+# ═══════════════════════════════════════════════
+
+@client_bp.route("/messages")
+@login_required
+def messages():
+    msgs = Message.query.filter(
+        (Message.sender_id == current_user.id) | (Message.recipient_id == current_user.id)
+    ).filter(Message.parent_id.is_(None)).order_by(Message.created_at.desc()).all()
+    Message.query.filter_by(recipient_id=current_user.id, is_read=False).update({"is_read": True})
+    db.session.commit()
+    return render_template("client/messages.html", messages=msgs)
+
+
+@client_bp.route("/messages/send", methods=["POST"])
+@login_required
+def send_message():
+    data = request.get_json()
+    if not data:
+        return jsonify(success=False, error="Invalid request."), 400
+
+    subject = data.get("subject", "").strip()
+    body = data.get("body", "").strip()
+    parent_id = data.get("parent_id")
+
+    if not subject or not body:
+        return jsonify(success=False, error="Subject and message are required."), 400
+
+    admins = User.query.filter_by(role="admin", is_active=True).all()
+    if not admins:
+        return jsonify(success=False, error="No admin available."), 500
+
+    recipient = admins[0]
+
+    msg = Message(
+        sender_id=current_user.id,
+        recipient_id=recipient.id,
+        subject=subject,
+        body=body,
+        parent_id=parent_id,
+    )
+    db.session.add(msg)
+    db.session.commit()
+
+    from app.services.notifications import send_notification
+    send_notification(
+        recipient.id,
+        f"New Message from {current_user.full_name}: {subject}",
+        body[:200],
+        notification_type="message", channel="portal",
+        sender_id=current_user.id,
+    )
+
+    return jsonify(success=True, message_id=msg.id)
+
+
+@client_bp.route("/messages/<int:msg_id>/reply", methods=["POST"])
+@login_required
+def reply_message(msg_id):
+    parent = Message.query.get_or_404(msg_id)
+    if parent.sender_id != current_user.id and parent.recipient_id != current_user.id:
+        abort(403)
+
+    data = request.get_json()
+    if not data:
+        return jsonify(success=False, error="Invalid request."), 400
+
+    body = data.get("body", "").strip()
+    if not body:
+        return jsonify(success=False, error="Message body is required."), 400
+
+    other_id = parent.sender_id if parent.sender_id != current_user.id else parent.recipient_id
+
+    reply = Message(
+        sender_id=current_user.id,
+        recipient_id=other_id,
+        subject=f"Re: {parent.subject}",
+        body=body,
+        parent_id=parent.id,
+        order_id=parent.order_id,
+    )
+    db.session.add(reply)
+    db.session.commit()
+
+    from app.services.notifications import send_notification
+    send_notification(
+        other_id,
+        f"Reply from {current_user.full_name}: {parent.subject}",
+        body[:200],
+        notification_type="message", channel="portal",
+        sender_id=current_user.id,
+    )
+
+    return jsonify(success=True, message_id=reply.id)
