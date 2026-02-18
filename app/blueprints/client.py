@@ -291,30 +291,86 @@ def revoke_access(delegation_id):
 # SHOP (Square Ecommerce)
 # ═══════════════════════════════════════════════
 
+SERVICE_NAMES = {
+    "inventor": "Inventor Packet",
+    "roadmap": "Business Creation Roadmap",
+    "business_plan": "Business Plans",
+    "sop": "SOP for Small Businesses",
+    "contractor_bid": "Contractor Bids",
+    "bundle": "Concept to Commerce Bundle",
+}
+
+
 @client_bp.route("/shop")
 @login_required
 def shop():
-    from app.services.payments import get_catalog_items
-    items = get_catalog_items()
-    return render_template("client/shop.html", catalog_items=items)
+    return render_template("client/shop.html")
 
 
-@client_bp.route("/shop/checkout", methods=["POST"])
+@client_bp.route("/shop/place-order", methods=["POST"])
 @login_required
-def checkout():
+def place_order():
     from app.services.payments import create_checkout_link
     data = request.get_json()
-    items = data.get("items", [])
-    redirect_url = url_for("client.checkout_complete", _external=True)
-    result = create_checkout_link(items, redirect_url,
-                                  order_reference=f"user-{current_user.id}")
+    if not data:
+        return jsonify(success=False, error="Invalid request."), 400
+
+    service_type = data.get("service_type", "")
+    plan_tier = data.get("plan_tier", "")
+    amount_cents = data.get("amount_cents", 0)
+    description = data.get("description", "")
+
+    if not service_type or not plan_tier or not amount_cents:
+        return jsonify(success=False, error="Missing required fields."), 400
+
+    service_name = SERVICE_NAMES.get(service_type, service_type)
+    title = f"{service_name} — {plan_tier.title()}"
+
+    order = Order(
+        order_number=Order.generate_order_number(),
+        client_id=current_user.id,
+        title=title,
+        description=description,
+        service_type=service_type,
+        plan_tier=plan_tier,
+        amount=amount_cents / 100,
+        status="pending",
+        payment_status="unpaid",
+        current_step="Awaiting Payment",
+    )
+    db.session.add(order)
+    db.session.commit()
+
+    AuditLog.log(action="order_created", user_id=current_user.id,
+                 resource_type="order", resource_id=order.id,
+                 details=f"service={service_type} | tier={plan_tier} | amount=${amount_cents / 100:.2f}")
+
+    redirect_url = url_for("client.checkout_complete", order_id=order.id, _external=True)
+    line_items = [{
+        "name": title,
+        "quantity": 1,
+        "amount_cents": amount_cents,
+    }]
+
+    result = create_checkout_link(line_items, redirect_url,
+                                  order_reference=order.order_number)
 
     if result["success"]:
-        return jsonify(success=True, checkout_url=result["url"])
-    return jsonify(success=False, error="Checkout failed"), 500
+        order.square_order_id = result.get("order_id")
+        db.session.commit()
+        return jsonify(success=True, checkout_url=result["url"], order_id=order.id)
+
+    return jsonify(success=True, order_id=order.id,
+                   message="Order created. Payment can be completed later.")
 
 
 @client_bp.route("/shop/complete")
 @login_required
 def checkout_complete():
-    return render_template("client/checkout_complete.html")
+    order_id = request.args.get("order_id", type=int)
+    order = None
+    if order_id:
+        order = Order.query.get(order_id)
+        if order and order.client_id != current_user.id:
+            order = None
+    return render_template("client/checkout_complete.html", order=order)

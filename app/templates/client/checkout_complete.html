@@ -1,11 +1,38 @@
 {% extends "layouts/portal_base.html" %}
-{% block title %}Checkout Complete — ReadyPackets{% endblock %}
-{% block page_label %}Checkout Complete{% endblock %}
+{% block title %}Order Confirmed — ReadyPackets{% endblock %}
+{% block page_label %}Order Confirmed{% endblock %}
 {% block content %}
-<div class="section-header">
-  <h1 class="section-title">Checkout Complete</h1>
-</div>
-<div class="card">
-  <p>This page template is ready for customization. See the blueprint routes for data context.</p>
+<div style="max-width:600px;margin:0 auto;text-align:center;padding:40px 0;">
+  <div style="font-size:3rem;margin-bottom:16px;">&#x2705;</div>
+  <h1 style="font-family:var(--font-d);font-size:1.8rem;margin-bottom:12px;">Order Confirmed!</h1>
+  <p style="color:var(--text-sec);margin-bottom:32px;">Thank you for your order. Our team will begin working on your packet shortly.</p>
+
+  {% if order %}
+  <div class="card" style="text-align:left;margin-bottom:24px;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
+      <span style="font-weight:600;">Order Number</span>
+      <span style="color:var(--accent);font-weight:700;">{{ order.order_number }}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
+      <span style="font-weight:600;">Service</span>
+      <span style="color:var(--text-sec);">{{ order.title }}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
+      <span style="font-weight:600;">Amount</span>
+      <span style="color:var(--text-sec);">${{ "%.2f"|format(order.amount) }}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;">
+      <span style="font-weight:600;">Status</span>
+      <span class="status status-{{ order.status }}">{{ order.status|title }}</span>
+    </div>
+  </div>
+  {% endif %}
+
+  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+    <a href="{{ url_for('client.orders') }}" class="btn btn-primary">View My Orders</a>
+    <a href="{{ url_for('client.dashboard') }}" class="btn btn-outline">Go to Dashboard</a>
+  </div>
+
+  <p style="color:var(--text-muted);font-size:.82rem;margin-top:24px;">You'll receive status updates as we work on your packet. Check your inbox for notifications.</p>
 </div>
 {% endblock %}

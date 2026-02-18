@@ -3,9 +3,222 @@
 {% block page_label %}Shop{% endblock %}
 {% block content %}
 <div class="section-header">
-  <h1 class="section-title">Shop</h1>
+  <h1 class="section-title">Order a Packet</h1>
 </div>
-<div class="card">
-  <p>This page template is ready for customization. See the blueprint routes for data context.</p>
+
+<p style="color:var(--text-muted);margin-bottom:24px;">Select a service and tier below to place your order. You'll be redirected to our secure Square checkout to complete payment.</p>
+
+<div class="card-grid" style="margin-bottom:32px;">
+
+  <div class="card" id="svc-inventor">
+    <div style="font-size:1.8rem;margin-bottom:8px;">&#x1f6e0;&#xfe0f;</div>
+    <h3 style="font-family:var(--font-d);font-size:1.15rem;margin-bottom:6px;">Inventor Packet</h3>
+    <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:16px;">Provisional-ready inventor packet with embodiments, figures, and fallback options for patent filing.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('inventor','basic',45000)">
+        <span>Basic</span><span style="font-weight:700;">$450</span>
+      </button>
+      <button class="btn btn-primary btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('inventor','standard',135000)">
+        <span>Standard</span><span style="font-weight:700;">$1,350</span>
+      </button>
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('inventor','premium',245000)">
+        <span>Premium</span><span style="font-weight:700;">$2,450</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" id="svc-roadmap">
+    <div style="font-size:1.8rem;margin-bottom:8px;">&#x1f5fa;&#xfe0f;</div>
+    <h3 style="font-family:var(--font-d);font-size:1.15rem;margin-bottom:6px;">Business Creation Roadmap</h3>
+    <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:16px;">Step-by-step roadmap to launch your business with market research, operations planning, and growth strategy.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('roadmap','basic',35000)">
+        <span>Basic</span><span style="font-weight:700;">$350</span>
+      </button>
+      <button class="btn btn-primary btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('roadmap','standard',75000)">
+        <span>Standard</span><span style="font-weight:700;">$750</span>
+      </button>
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('roadmap','premium',150000)">
+        <span>Premium</span><span style="font-weight:700;">$1,500</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" id="svc-business-plan">
+    <div style="font-size:1.8rem;margin-bottom:8px;">&#x1f4ca;</div>
+    <h3 style="font-family:var(--font-d);font-size:1.15rem;margin-bottom:6px;">Business Plans</h3>
+    <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:16px;">Professional investor-ready business plans with financial projections, market analysis, and strategy.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('business_plan','basic',50000)">
+        <span>Basic</span><span style="font-weight:700;">$500</span>
+      </button>
+      <button class="btn btn-primary btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('business_plan','standard',125000)">
+        <span>Standard</span><span style="font-weight:700;">$1,250</span>
+      </button>
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('business_plan','premium',250000)">
+        <span>Premium</span><span style="font-weight:700;">$2,500</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" id="svc-sop">
+    <div style="font-size:1.8rem;margin-bottom:8px;">&#x1f4cb;</div>
+    <h3 style="font-family:var(--font-d);font-size:1.15rem;margin-bottom:6px;">SOP for Small Businesses</h3>
+    <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:16px;">Standard Operating Procedures tailored to your business for consistency, compliance, and efficiency.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('sop','basic',30000)">
+        <span>Basic</span><span style="font-weight:700;">$300</span>
+      </button>
+      <button class="btn btn-primary btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('sop','standard',65000)">
+        <span>Standard</span><span style="font-weight:700;">$650</span>
+      </button>
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('sop','premium',120000)">
+        <span>Premium</span><span style="font-weight:700;">$1,200</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" id="svc-contractor-bid">
+    <div style="font-size:1.8rem;margin-bottom:8px;">&#x1f3d7;&#xfe0f;</div>
+    <h3 style="font-family:var(--font-d);font-size:1.15rem;margin-bottom:6px;">Contractor Bids</h3>
+    <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:16px;">Clear, structured bid packets for contractors to submit proposals quickly and professionally.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('contractor_bid','basic',25000)">
+        <span>Basic</span><span style="font-weight:700;">$250</span>
+      </button>
+      <button class="btn btn-primary btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('contractor_bid','standard',55000)">
+        <span>Standard</span><span style="font-weight:700;">$550</span>
+      </button>
+      <button class="btn btn-outline btn-sm" style="width:100%;justify-content:space-between;" onclick="selectService('contractor_bid','premium',100000)">
+        <span>Premium</span><span style="font-weight:700;">$1,000</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" id="svc-bundle" style="border-color:var(--gold);border-width:2px;">
+    <div style="font-size:1.8rem;margin-bottom:8px;">&#x1f3c6;</div>
+    <h3 style="font-family:var(--font-d);font-size:1.15rem;margin-bottom:6px;">Concept to Commerce Bundle</h3>
+    <p style="font-size:.85rem;color:var(--text-sec);margin-bottom:16px;">Complete 6-step roadmap to turn your idea into a live, revenue-generating business. One partner, total execution.</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-primary btn-lg" style="width:100%;justify-content:space-between;background:var(--gold);color:#fff;" onclick="selectService('bundle','full',446200)">
+        <span>Full Bundle</span><span style="font-weight:700;">$4,462</span>
+      </button>
+      <p style="font-size:.75rem;color:var(--text-muted);text-align:center;">15% discount from $5,249 individual total</p>
+    </div>
+  </div>
+
 </div>
+
+<div id="orderModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:5000;align-items:center;justify-content:center;">
+  <div class="card" style="max-width:480px;width:90%;margin:auto;position:relative;">
+    <button onclick="closeModal()" style="position:absolute;top:12px;right:16px;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--text-muted);">&times;</button>
+    <h2 style="font-family:var(--font-d);font-size:1.3rem;margin-bottom:16px;">Confirm Your Order</h2>
+    <div style="margin-bottom:16px;padding:16px;background:var(--bg-warm);border-radius:var(--radius-sm);">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-weight:600;">Service</span>
+        <span id="modalService" style="color:var(--text-sec);"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-weight:600;">Tier</span>
+        <span id="modalTier" style="color:var(--text-sec);text-transform:capitalize;"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;">
+        <span style="font-weight:700;font-size:1.1rem;">Total</span>
+        <span id="modalPrice" style="font-weight:700;font-size:1.1rem;color:var(--accent);"></span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="orderDesc">Project Description (optional)</label>
+      <textarea class="form-textarea" id="orderDesc" placeholder="Tell us about your project, goals, or any specific requirements..." style="min-height:80px;"></textarea>
+    </div>
+    <button id="checkoutBtn" class="btn btn-primary btn-lg" style="width:100%;" onclick="submitOrder()">
+      Proceed to Checkout
+    </button>
+    <p style="font-size:.75rem;color:var(--text-muted);text-align:center;margin-top:8px;">You'll be redirected to Square for secure payment.</p>
+    <div id="orderError" style="display:none;margin-top:12px;padding:12px;background:#fee2e2;color:#991b1b;border-radius:var(--radius-sm);font-size:.85rem;"></div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+var selectedService = null;
+var selectedTier = null;
+var selectedAmount = 0;
+
+var serviceNames = {
+  'inventor': 'Inventor Packet',
+  'roadmap': 'Business Creation Roadmap',
+  'business_plan': 'Business Plans',
+  'sop': 'SOP for Small Businesses',
+  'contractor_bid': 'Contractor Bids',
+  'bundle': 'Concept to Commerce Bundle'
+};
+
+function selectService(service, tier, amountCents) {
+  selectedService = service;
+  selectedTier = tier;
+  selectedAmount = amountCents;
+  document.getElementById('modalService').textContent = serviceNames[service] || service;
+  document.getElementById('modalTier').textContent = tier;
+  document.getElementById('modalPrice').textContent = '$' + (amountCents / 100).toLocaleString('en-US', {minimumFractionDigits: 2});
+  document.getElementById('orderError').style.display = 'none';
+  document.getElementById('checkoutBtn').disabled = false;
+  document.getElementById('checkoutBtn').textContent = 'Proceed to Checkout';
+  document.getElementById('orderModal').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('orderModal').style.display = 'none';
+}
+
+document.getElementById('orderModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+function submitOrder() {
+  var btn = document.getElementById('checkoutBtn');
+  var errDiv = document.getElementById('orderError');
+  btn.disabled = true;
+  btn.textContent = 'Creating order...';
+  errDiv.style.display = 'none';
+
+  var csrfToken = document.querySelector('meta[name="csrf-token"]');
+  var headers = {'Content-Type': 'application/json'};
+  if (csrfToken) headers['X-CSRFToken'] = csrfToken.getAttribute('content');
+
+  fetch('{{ url_for("client.place_order") }}', {
+    method: 'POST',
+    headers: headers,
+    body: JSON.stringify({
+      service_type: selectedService,
+      plan_tier: selectedTier,
+      amount_cents: selectedAmount,
+      description: document.getElementById('orderDesc').value
+    })
+  })
+  .then(function(resp) { return resp.json(); })
+  .then(function(data) {
+    if (data.success && data.checkout_url) {
+      btn.textContent = 'Redirecting to Square...';
+      window.location.href = data.checkout_url;
+    } else if (data.success && data.order_id) {
+      btn.textContent = 'Order placed!';
+      window.location.href = '{{ url_for("client.orders") }}';
+    } else {
+      errDiv.textContent = data.error || 'Something went wrong. Please try again.';
+      errDiv.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Proceed to Checkout';
+    }
+  })
+  .catch(function() {
+    errDiv.textContent = 'Network error. Please try again.';
+    errDiv.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Proceed to Checkout';
+  });
+}
+</script>
 {% endblock %}

@@ -7,6 +7,7 @@
 <title>{% block title %}ReadyPackets Portal{% endblock %}</title>
 <meta name="description" content="{% block description %}ReadyPackets client portal — track orders, upload files, and manage your projects.{% endblock %}">
 <meta name="robots" content="noindex, nofollow">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="theme-color" content="#2D5A3D" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
